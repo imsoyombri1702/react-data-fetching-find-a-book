@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useEffect, useState } from "react";
 
 function App() {
@@ -20,27 +21,28 @@ function App() {
       setError("");
 
       try {
-        const response = await fetch(
-          `https://openlibrary.org/search.json?q=${encodeURIComponent(searchTerm)}`,
+        const response = await axios.get(
+          "https://openlibrary.org/search.json",
+          { params: { q: searchTerm } },
         );
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            data.error?.message || `Book search failed (${response.status})`,
-          );
-        }
 
         if (active) {
-          setBooks(
-            (data.docs ?? []).filter((book) => book.title),
-          );
+          setBooks((response.data.docs ?? []).filter((book) => book.title));
           setError("");
         }
       } catch (searchError) {
         if (active) {
+          const responseError = searchError.response?.data?.error;
+          const responseMessage =
+            typeof responseError === "string"
+              ? responseError
+              : responseError?.message;
           setBooks([]);
-          setError(searchError.message || "Unable to search for books.");
+          setError(
+            responseMessage ||
+              searchError.message ||
+              "Unable to search for books.",
+          );
         }
       }
     }

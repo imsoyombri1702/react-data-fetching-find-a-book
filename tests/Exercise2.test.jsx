@@ -1,5 +1,6 @@
 import { render, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, vi } from "vitest";
+import axios from "axios";
 import App from "../src/App";
 import fs from "fs";
 import path from "path";
@@ -17,17 +18,11 @@ const books = [
 }));
 
 beforeEach(() => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ docs: books }),
-    }),
-  );
+  vi.spyOn(axios, "get").mockResolvedValue({ data: { docs: books } });
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("Exercise 2", () => {
@@ -42,16 +37,16 @@ describe("Exercise 2", () => {
       expect(bookTitleElements.length).toBeGreaterThan(5);
     });
 
-    expect(fetch).toHaveBeenCalledWith(
-      "https://openlibrary.org/search.json?q=Harry%20Potter",
+    expect(axios.get).toHaveBeenCalledWith(
+      "https://openlibrary.org/search.json",
+      { params: { q: "Harry Potter" } },
     );
   });
 
   it("shows the error returned by Open Library", async () => {
-    fetch.mockResolvedValueOnce({
-      ok: false,
-      status: 429,
-      json: async () => ({ error: { message: "Quota exceeded" } }),
+    axios.get.mockRejectedValueOnce({
+      message: "Request failed with status code 422",
+      response: { data: { error: "Query too short" } },
     });
 
     render(<App />);
@@ -60,7 +55,7 @@ describe("Exercise 2", () => {
     });
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Quota exceeded",
+      "Query too short",
     );
   });
 
